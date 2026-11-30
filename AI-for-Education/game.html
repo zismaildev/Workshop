@@ -850,7 +850,7 @@
                     {
                         title: "🛠️ โหมดอิสระ",
                         description: "สร้างและจำลองเครือข่ายในแบบของคุณเอง! (คลิกปุ่มรันเพื่อทดสอบรับส่งแพ็กเก็ตแบบอิสระ)",
-                        inventory: { PC: 99, Router: 99, Switch: 99, Server: 99, Firewall: 99 },
+                        inventory: { PC: 99, Laptop: 99, Router: 99, Switch: 99, AP: 99, Server: 99, Firewall: 99, IDS: 99 },
                         nodes: [],
                         edges: [],
                         goals: null
@@ -1015,13 +1015,17 @@
                 const tbody = document.querySelector('#leaderboardTable tbody');
                 tbody.innerHTML = '';
                 users.forEach((u, idx) => {
-                    tbody.innerHTML += `
-                        <tr>
-                            <td>${idx + 1}</td>
-                            <td>${u.username}</td>
-                            <td style="color:#eab308; font-weight:bold;">${u.score}</td>
-                        </tr>
-                    `;
+                    const tr = document.createElement('tr');
+                    const tdRank = document.createElement('td');
+                    tdRank.textContent = idx + 1;
+                    const tdName = document.createElement('td');
+                    tdName.textContent = u.username;
+                    const tdScore = document.createElement('td');
+                    tdScore.style.color = '#eab308';
+                    tdScore.style.fontWeight = 'bold';
+                    tdScore.textContent = u.score;
+                    tr.append(tdRank, tdName, tdScore);
+                    tbody.appendChild(tr);
                 });
                 document.getElementById('leaderboardModal').style.display = 'flex';
             } catch (err) {
@@ -1046,13 +1050,19 @@
                     else if (u.score >= 1000) { understanding = 'ดี 🟢'; uColor = '#38bdf8'; }
                     else if (u.score >= 500) { understanding = 'ปานกลาง 🟡'; uColor = '#eab308'; }
 
-                    tbody.innerHTML += `
-                        <tr>
-                            <td>${u.username}</td>
-                            <td style="color:#eab308; font-weight:bold;">${u.score}</td>
-                            <td style="color:${uColor}; font-weight:bold;">${understanding}</td>
-                        </tr>
-                    `;
+                    const tr = document.createElement('tr');
+                    const tdName = document.createElement('td');
+                    tdName.textContent = u.username;
+                    const tdScore = document.createElement('td');
+                    tdScore.style.color = '#eab308';
+                    tdScore.style.fontWeight = 'bold';
+                    tdScore.textContent = u.score;
+                    const tdLevel = document.createElement('td');
+                    tdLevel.style.color = uColor;
+                    tdLevel.style.fontWeight = 'bold';
+                    tdLevel.textContent = understanding;
+                    tr.append(tdName, tdScore, tdLevel);
+                    tbody.appendChild(tr);
                 });
             } catch (err) {
                 alert("ไม่สามารถโหลดแดชบอร์ดได้: " + err.message);
@@ -1206,6 +1216,9 @@
             packets = [];
             simulationResults = [];
             floatingTexts = [];
+            placementMode = null;
+            connectingSourceNode = null;
+            movingNode = null;
 
             overlay.style.display = 'none';
             if (simModeSandbox) toggleSandboxSimulation();
@@ -1230,6 +1243,7 @@
             }
 
             const btn = document.getElementById('simBtn');
+            btn.disabled = false;
             if (level.goals === null) {
                 btn.innerHTML = "🚀 โหมดจำลองอิสระ (Sandbox)";
                 btn.onclick = toggleSandboxSimulation;
@@ -1396,7 +1410,7 @@
                             passed = false;
                             errors.push(`❌ ${goal.from} เชื่อมต่อ ${goal.to} ไม่สำเร็จ`);
                         } else if (goal.mustInclude) {
-                            const pathTypes = result.path.map(id => nodes.find(n => n.id === id).type);
+                            const pathTypes = result.path.map(id => nodes.find(n => n.id === id)?.type).filter(Boolean);
                             goal.mustInclude.forEach(reqType => {
                                 if (!pathTypes.includes(reqType)) {
                                     passed = false;
@@ -1441,8 +1455,20 @@
             currentMousePos = pos;
 
             if (movingNode) {
-                movingNode.x = pos.x;
-                movingNode.y = pos.y;
+                const clampedX = Math.max(NODE_RADIUS, Math.min(canvas.width - NODE_RADIUS, pos.x));
+                const clampedY = Math.max(NODE_RADIUS, Math.min(canvas.height - NODE_RADIUS, pos.y));
+                const exceedsCableLimit = edges.some(edge => {
+                    if (edge.isHackerLink) return false;
+                    if (edge.from !== movingNode.id && edge.to !== movingNode.id) return false;
+                    const otherId = edge.from === movingNode.id ? edge.to : edge.from;
+                    const otherNode = nodes.find(n => n.id === otherId);
+                    return otherNode && Math.hypot(otherNode.x - clampedX, otherNode.y - clampedY) > MAX_CABLE_LENGTH;
+                });
+
+                if (!exceedsCableLimit) {
+                    movingNode.x = clampedX;
+                    movingNode.y = clampedY;
+                }
                 canvas.style.cursor = 'move';
                 return;
             }
@@ -1814,6 +1840,12 @@
                 let pkt = packets[i];
                 let n1 = nodes.find(n => n.id === pkt.path[pkt.progress]);
                 let n2 = nodes.find(n => n.id === pkt.path[pkt.progress + 1]);
+
+                if (!n1 || !n2) {
+                    packets.splice(i, 1);
+                    if (packets.length === 0) checkWinCondition();
+                    continue;
+                }
 
                 if (n1 && n2) {
                     pkt.t += 0.015;
