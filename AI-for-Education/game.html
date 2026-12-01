@@ -353,6 +353,8 @@
             border-radius: 8px;
             border: 1px solid #3f3f46;
             display: none;
+            max-width: min(720px, calc(100vw - 32px));
+            white-space: pre-line;
             z-index: 100;
             font-weight: 500;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
@@ -618,7 +620,8 @@
                         id="inv-Server">0</span></button>
                 <button id="btn-Firewall" onclick="addNode('Firewall')">🧱 Firewall <span class="inventory-badge"
                         id="inv-Firewall">0</span></button>
-                <button id="btn-IDS" onclick="addNode('IDS')">👁️ IDS <span class="inventory-badge"
+                <button id="btn-IDS" onclick="addNode('IDS')"
+                    title="IDS ตรวจจับและแจ้งเตือนแพ็กเก็ตอันตราย แต่ไม่บล็อก; Firewall เป็นอุปกรณ์ที่บล็อก">👁️ IDS <span class="inventory-badge"
                         id="inv-IDS">0</span></button>
                 <button id="btn-Hacker" onclick="addNode('Hacker')" style="display:none;">👾 Hacker</button>
                 <div style="width: 1px; height: 24px; background: #3f3f46; margin: 0 8px;"></div>
@@ -728,7 +731,7 @@
                             { id: 'Server-1', type: 'Server', x: 950, y: 300, radius: NODE_RADIUS, ip: '172.16.0.1', locked: true }
                         ],
                         edges: [],
-                        goals: [{ from: 'PC-1', to: 'Server-1', expect: 'success', mustInclude: ['Router'] }]
+                        goals: [{ from: 'PC-1', to: 'Server-1', expect: 'success', mustInclude: ['Router'], mustIncludeCounts: { Router: 2 } }]
                     }
                 ]
             },
@@ -798,7 +801,7 @@
                         ],
                         edges: [],
                         goals: [
-                            { from: 'PC-1', to: 'Server-1', expect: 'success', mustInclude: ['Switch', 'Router'] }
+                            { from: 'PC-1', to: 'Server-1', expect: 'success', mustInclude: ['Switch', 'Router'], mustIncludeCounts: { Router: 3 } }
                         ]
                     }
                 ]
@@ -849,7 +852,7 @@
                 levels: [
                     {
                         title: "🛠️ โหมดอิสระ",
-                        description: "สร้างและจำลองเครือข่ายในแบบของคุณเอง! (คลิกปุ่มรันเพื่อทดสอบรับส่งแพ็กเก็ตแบบอิสระ)",
+                        description: "สร้างและจำลองเครือข่ายในแบบของคุณเอง! (คลิกปุ่มรันเพื่อทดสอบรับส่งแพ็กเก็ตแบบอิสระ) IDS ตรวจจับและแจ้งเตือนแพ็กเก็ตอันตราย แต่ Firewall เท่านั้นที่บล็อกแพ็กเก็ต",
                         inventory: { PC: 99, Laptop: 99, Router: 99, Switch: 99, AP: 99, Server: 99, Firewall: 99, IDS: 99 },
                         nodes: [],
                         edges: [],
@@ -1409,19 +1412,30 @@
                         if (!result || result.status !== 'success') {
                             passed = false;
                             errors.push(`❌ ${goal.from} เชื่อมต่อ ${goal.to} ไม่สำเร็จ`);
-                        } else if (goal.mustInclude) {
+                        } else {
                             const pathTypes = result.path.map(id => nodes.find(n => n.id === id)?.type).filter(Boolean);
-                            goal.mustInclude.forEach(reqType => {
+                            (goal.mustInclude || []).forEach(reqType => {
                                 if (!pathTypes.includes(reqType)) {
                                     passed = false;
                                     errors.push(`❌ เส้นทางจาก ${goal.from} ต้องผ่าน ${reqType}`);
                                 }
                             });
+                            Object.entries(goal.mustIncludeCounts || {}).forEach(([reqType, requiredCount]) => {
+                                const actualCount = pathTypes.filter(type => type === reqType).length;
+                                if (actualCount < requiredCount) {
+                                    passed = false;
+                                    errors.push(`❌ เส้นทางจาก ${goal.from} ต้องผ่าน ${reqType} อย่างน้อย ${requiredCount} ตัว (ขณะนี้ ${actualCount} ตัว)`);
+                                }
+                            });
                         }
                     } else if (goal.expect === 'blocked') {
-                        if (!result || result.status === 'success') {
+                        if (!result || result.status !== 'blocked') {
                             passed = false;
-                            errors.push(`❌ ${goal.from} เจาะระบบเข้าถึง ${goal.to} ได้!`);
+                            if (result && result.status === 'success') {
+                                errors.push(`❌ ${goal.from} ยังเข้าถึง ${goal.to} ได้: ต้องให้เส้นทางผ่าน Firewall`);
+                            } else {
+                                errors.push(`❌ ไม่มีเส้นทางจาก ${goal.from} ไป ${goal.to} ให้ Firewall บล็อก`);
+                            }
                         }
                     }
                 });
@@ -1445,7 +1459,7 @@
                 `;
                 setTimeout(() => { overlay.style.display = 'flex'; }, 800);
             } else {
-                showToast(errors[0], 'error');
+                showToast(errors.join('\n'), 'error');
             }
         }
 
