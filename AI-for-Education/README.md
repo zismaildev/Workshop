@@ -13,6 +13,8 @@
 ## 📖 ภาพรวมโปรเจกต์ (Project Overview)
 **Network Puzzle Simulator** เป็นเกมจำลองการวางระบบเครือข่ายคอมพิวเตอร์ (Computer Network) และความมั่นคงปลอดภัยทางไซเบอร์ (Cybersecurity) แบบอินเทอร์แอคทีฟ เพื่อใช้เป็นสื่อการเรียนการสอน ผู้เล่นจะได้ฝึกออกแบบเครือข่ายตั้งแต่การลากสายเคเบิลพื้นฐาน, Switching, Routing, Wi-Fi AP ไปจนถึงการวาง Firewall และ IDS เพื่อป้องกันการโจมตีจากแฮกเกอร์
 
+> 🎮 **ทดลองเล่นออนไลน์:** [เปิด Network Puzzle Simulator](https://zismaildev.github.io/Workshop/AI-for-Education/game.html)
+
 ### 🌟 ฟีเจอร์หลัก (Features)
 - **โหมดเนื้อหา (Chapters 1–4):** เรียนรู้เครือข่ายแบบค่อยเป็นค่อยไป (LAN, Switching, Routing, Cyber Security)
 - **โหมดอิสระ (Sandbox):** ทดลองวางอุปกรณ์และจำลองการรับส่งแพ็กเก็ตได้อิสระ
